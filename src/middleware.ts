@@ -1,4 +1,4 @@
-import type { BaseMiddleware } from "./common";
+import type { BaseMiddleware, HttpStatus } from "./common";
 
 export type TransformRecord<TOut, TCtx extends {}> = {
 	readonly [transformKey]: true;
@@ -13,6 +13,18 @@ export type Middleware<
 	TCtxOut extends {} = TCtx,
 	TOut = TIn,
 > = BaseMiddleware<TIn, TCtx, TBindings, TOut | TransformRecord<TOut, TCtxOut>>;
+
+export class MiddlewareError extends Error {
+	public readonly status: HttpStatus;
+
+	constructor(status: HttpStatus, message?: string, cause?: unknown) {
+		super();
+		this.name = "MiddlewareError";
+		this.status = status;
+		this.cause = cause;
+		this.message = message ?? "";
+	}
+}
 
 const transformKey: unique symbol = Symbol("transformRecordSym");
 
