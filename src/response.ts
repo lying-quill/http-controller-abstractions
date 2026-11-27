@@ -1,5 +1,13 @@
 import type { HttpStatus, StatusMap } from "./common";
 
+export type ResponseFactory<TMap extends StatusMap> = <
+	TStatus extends keyof TMap,
+>(
+	status: TStatus,
+	body: TMap[TStatus],
+	options?: ResponseOptions,
+) => TStatus extends HttpStatus ? Response<TStatus, TMap[TStatus]> : never;
+
 export interface ResponseOptions {
 	headers?: Record<string, string>;
 	/**
@@ -92,13 +100,7 @@ export class Response<
 }
 
 export function bindResponse<const TMap extends StatusMap>() {
-	return response as <TStatus extends keyof TMap>(
-		status: TStatus,
-		body: TMap[TStatus],
-		options?: ResponseOptions,
-	) => TStatus extends HttpStatus // 'keyof TMap' also includes 'symbol | string'
-		? Response<TStatus, TMap[TStatus]>
-		: never;
+	return response as ResponseFactory<TMap>;
 }
 
 export function response<
