@@ -10,9 +10,15 @@ export type ErrorHandler<TFallback, TBindings extends {}> = (
 	error: any,
 	input: any,
 	context: any,
-	bindings: TBindings,
+	bindings: Readonly<TBindings>,
 	middleware: Function,
 ) => undefined | MaybePromise<TFallback>;
+
+export type Interceptor<TCtx extends {} = {}, TBindings extends {} = {}> = (
+	ctx: Readonly<TCtx>,
+	bindings: Readonly<TBindings>,
+	middleware: Function,
+) => void;
 
 export class Compose<
 	TNextIn,
@@ -25,6 +31,15 @@ export class Compose<
 	private constructor(
 		protected readonly middlewares: Middleware<any, TCtx, TBindings>[] = [],
 		protected readonly errorHandler?: ErrorHandler<any, TBindings>,
+		protected readonly interceptor?: {
+			f: Interceptor<any, TBindings>;
+			/**
+			 * index of the middleware to start invoking after,
+			 * as this function may depend on the context registered
+			 * by a certain middleware
+			 */
+			afterIndex: number;
+		},
 	) {}
 
 	public static new<T, U extends {}>() {
@@ -44,13 +59,34 @@ export class Compose<
 		return new Compose(
 			[...(this.middlewares as any), m],
 			this.errorHandler,
+			this.interceptor && { ...this.interceptor },
 		);
 	}
 
 	public catch<T>(
 		f: ErrorHandler<T, TBindings>,
 	): Compose<TNextIn, TBindings, TCtx, TInitialInput, TCurrentOut, T> {
-		return new Compose([...this.middlewares], f);
+		return new Compose(
+			[...this.middlewares],
+			f,
+			this.interceptor && { ...this.interceptor },
+		);
+	}
+
+	public intercept(
+		f: Interceptor<TCtx, TBindings>,
+	): Compose<
+		TNextIn,
+		TBindings,
+		TCtx,
+		TInitialInput,
+		TCurrentOut,
+		TErrorRet
+	> {
+		return new Compose([...(this.middlewares as any)], this.errorHandler, {
+			f,
+			afterIndex: this.middlewares.length,
+		});
 	}
 
 	public end(): Composed<TInitialInput, TCurrentOut | TErrorRet, TBindings> {
@@ -61,7 +97,12 @@ export class Compose<
 			let inp: any = input;
 			let ctx: any = {};
 
-			for (const m of this.middlewares) {
+			for (let i = 0; i < this.middlewares.length; ++i) {
+				const m = this.middlewares[i];
+
+				if (this.interceptor && i >= this.interceptor.afterIndex)
+					this.interceptor.f(ctx, bindings, m);
+
 				try {
 					const next = await m(inp, ctx, bindings);
 					if (isTransformRecord(next)) {
