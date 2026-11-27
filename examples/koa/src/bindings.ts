@@ -1,9 +1,12 @@
 export interface AuthContext {
-	user: null;
+	user: number;
 }
 
 export interface DummyContext {
-	meow: true;
+	/**
+	 * tuples of middleware name and the value of perf.now() before invocation
+	 */
+	timing: Array<[string, number]>;
 }
 
 // dummy service bindings

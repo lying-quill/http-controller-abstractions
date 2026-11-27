@@ -15,5 +15,7 @@ export const dummyMiddleware: Middleware<
 		// ><>
 		throw new Error("This is an example error");
 
-	return createTransformRecord(i, { meow: true });
+	return createTransformRecord(i, {
+		timing: [],
+	});
 };
